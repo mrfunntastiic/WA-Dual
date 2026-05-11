@@ -1,0 +1,5 @@
+node_modules/
+sessions/
+.rpow-session.json
+*.tmp
+.DS_Store

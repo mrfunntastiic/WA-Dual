@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WA-Dual Auto Chat</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #0a0a0a; color: #e0e0e0; min-height: 100vh; }
+    .container { max-width: 900px; margin: 0 auto; padding: 20px; }
+    h1 { text-align: center; margin-bottom: 8px; font-size: 1.8rem; color: #25D366; }
+    .subtitle { text-align: center; color: #888; margin-bottom: 30px; font-size: 0.9rem; }
+    .sessions { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 30px; }
+    @media (max-width: 600px) { .sessions { grid-template-columns: 1fr; } }
+    .session-card { background: #1a1a1a; border: 1px solid #333; border-radius: 12px; padding: 20px; text-align: center; }
+    .session-card h3 { margin-bottom: 12px; color: #fff; }
+    .session-card .status { font-size: 0.85rem; margin-bottom: 15px; padding: 4px 12px; border-radius: 20px; display: inline-block; }
+    .status-disconnected { background: #3a1a1a; color: #ff6b6b; }
+    .status-connecting, .status-qr, .status-reconnecting { background: #3a3a1a; color: #ffd43b; }
+    .status-connected { background: #1a3a1a; color: #51cf66; }
+    .qr-container { margin: 15px 0; min-height: 200px; display: flex; align-items: center; justify-content: center; }
+    .qr-container img { max-width: 200px; border-radius: 8px; background: #fff; padding: 8px; }
+    .qr-placeholder { color: #555; font-size: 0.85rem; }
+    .jid { font-size: 0.8rem; color: #888; margin-top: 8px; word-break: break-all; }
+    .btn { padding: 10px 20px; border: none; border-radius: 8px; font-size: 0.9rem; cursor: pointer; font-weight: 600; transition: all 0.2s; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-login { background: #25D366; color: #fff; }
+    .btn-login:hover:not(:disabled) { background: #1da851; }
+    .btn-logout { background: #333; color: #ff6b6b; margin-top: 8px; }
+    .btn-logout:hover:not(:disabled) { background: #4a2020; }
+    .auto-chat-panel { background: #1a1a1a; border: 1px solid #333; border-radius: 12px; padding: 25px; text-align: center; }
+    .auto-chat-panel h3 { margin-bottom: 15px; color: #fff; }
+    .auto-chat-panel .description { color: #888; font-size: 0.85rem; margin-bottom: 20px; }
+    .settings { display: flex; gap: 15px; justify-content: center; margin-bottom: 20px; flex-wrap: wrap; }
+    .setting { display: flex; flex-direction: column; align-items: center; }
+    .setting label { font-size: 0.75rem; color: #888; margin-bottom: 4px; }
+    .setting input { width: 80px; padding: 6px; border-radius: 6px; border: 1px solid #444; background: #222; color: #fff; text-align: center; font-size: 0.85rem; }
+    .btn-start { background: #25D366; color: #fff; padding: 12px 30px; font-size: 1rem; }
+    .btn-start:hover:not(:disabled) { background: #1da851; }
+    .btn-stop { background: #ff6b6b; color: #fff; padding: 12px 30px; font-size: 1rem; }
+    .btn-stop:hover:not(:disabled) { background: #e03131; }
+    .chat-status { margin-top: 15px; font-size: 0.85rem; }
+    .chat-running { color: #51cf66; }
+    .chat-stopped { color: #888; }
+    .log-panel { margin-top: 25px; background: #111; border: 1px solid #333; border-radius: 12px; padding: 15px; max-height: 250px; overflow-y: auto; }
+    .log-panel h4 { margin-bottom: 10px; color: #888; font-size: 0.8rem; }
+    .log-entry { font-size: 0.8rem; color: #aaa; padding: 3px 0; border-bottom: 1px solid #1a1a1a; font-family: monospace; }
+    .log-entry .time { color: #555; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>WA-Dual</h1>
+    <p class="subtitle">Auto Chat — 2 nomor WhatsApp saling kirim pesan otomatis</p>
+    <div class="sessions">
+      <div class="session-card">
+        <h3>Session 1</h3>
+        <span class="status status-disconnected" id="status1">Disconnected</span>
+        <div class="qr-container" id="qr1"><span class="qr-placeholder">Klik Login untuk scan QR</span></div>
+        <div class="jid" id="jid1"></div>
+        <button class="btn btn-login" id="btnLogin1" onclick="login(1)">Login</button>
+        <button class="btn btn-logout" id="btnLogout1" onclick="logout(1)" style="display:none">Logout</button>
+      </div>
+      <div class="session-card">
+        <h3>Session 2</h3>
+        <span class="status status-disconnected" id="status2">Disconnected</span>
+        <div class="qr-container" id="qr2"><span class="qr-placeholder">Klik Login untuk scan QR</span></div>
+        <div class="jid" id="jid2"></div>
+        <button class="btn btn-login" id="btnLogin2" onclick="login(2)">Login</button>
+        <button class="btn btn-logout" id="btnLogout2" onclick="logout(2)" style="display:none">Logout</button>
+      </div>
+    </div>
+    <div class="auto-chat-panel">
+      <h3>Auto Chat</h3>
+      <p class="description">Kedua nomor akan saling kirim pesan random secara otomatis seperti ngobrol biasa</p>
+      <div class="settings">
+        <div class="setting"><label>Min Delay (detik)</label><input type="number" id="minDelay" value="5" min="1"></div>
+        <div class="setting"><label>Max Delay (detik)</label><input type="number" id="maxDelay" value="30" min="2"></div>
+      </div>
+      <button class="btn btn-start" id="btnStart" onclick="startChat()">Mulai Auto Chat</button>
+      <button class="btn btn-stop" id="btnStop" onclick="stopChat()" style="display:none">Stop Auto Chat</button>
+      <div class="chat-status" id="chatStatus"><span class="chat-stopped">Auto chat belum aktif</span></div>
+    </div>
+    <div class="log-panel"><h4>Activity Log</h4><div id="logs"></div></div>
+  </div>
+  <script>
+    async function login(id) {
+      const btn = document.getElementById(`btnLogin${id}`);
+      btn.disabled = true; btn.textContent = "Loading...";
+      try { await fetch(`/api/login/${id}`, { method: "POST" }); addLog(`Session ${id}: Initiating login...`); }
+      catch (e) { addLog(`Session ${id}: Error - ${e.message}`); }
+      btn.disabled = false; btn.textContent = "Login";
+    }
+    async function logout(id) {
+      try { await fetch(`/api/logout/${id}`, { method: "POST" }); addLog(`Session ${id}: Logged out`); }
+      catch (e) { addLog(`Session ${id}: Logout error`); }
+    }
+    async function startChat() {
+      const minDelay = parseInt(document.getElementById("minDelay").value) * 1000;
+      const maxDelay = parseInt(document.getElementById("maxDelay").value) * 1000;
+      try {
+        const res = await fetch("/api/auto-chat/start", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ minDelay, maxDelay }) });
+        const data = await res.json();
+        if (data.error) { addLog(`Error: ${data.error}`); return; }
+        addLog("Auto-chat started!");
+      } catch (e) { addLog(`Error: ${e.message}`); }
+    }
+    async function stopChat() {
+      try { await fetch("/api/auto-chat/stop", { method: "POST" }); addLog("Auto-chat stopped"); }
+      catch (e) { addLog(`Error: ${e.message}`); }
+    }
+    async function pollStatus() {
+      try {
+        const res = await fetch("/api/status"); const data = await res.json();
+        updateSessionUI(1, data.sessions["1"]); updateSessionUI(2, data.sessions["2"]);
+        updateAutoChatUI(data.autoChat);
+        for (const id of [1, 2]) {
+          if (["qr", "connecting"].includes(data.sessions[String(id)].status)) {
+            const qrRes = await fetch(`/api/qr/${id}`); const qrData = await qrRes.json();
+            if (qrData.qr) document.getElementById(`qr${id}`).innerHTML = `<img src="${qrData.qr}" alt="QR">`;
+          }
+        }
+      } catch (e) {}
+    }
+    function updateSessionUI(id, session) {
+      const statusEl = document.getElementById(`status${id}`);
+      const qrEl = document.getElementById(`qr${id}`);
+      const jidEl = document.getElementById(`jid${id}`);
+      statusEl.textContent = session.status.charAt(0).toUpperCase() + session.status.slice(1);
+      statusEl.className = `status status-${session.status}`;
+      jidEl.textContent = session.jid ? session.jid.split("@")[0] : "";
+      if (session.status === "connected") {
+        document.getElementById(`btnLogin${id}`).style.display = "none";
+        document.getElementById(`btnLogout${id}`).style.display = "inline-block";
+        qrEl.innerHTML = '<span class="qr-placeholder" style="color:#51cf66">✓ Connected</span>';
+      } else if (session.status === "disconnected") {
+        document.getElementById(`btnLogin${id}`).style.display = "inline-block";
+        document.getElementById(`btnLogout${id}`).style.display = "none";
+        qrEl.innerHTML = '<span class="qr-placeholder">Klik Login untuk scan QR</span>';
+      }
+    }
+    function updateAutoChatUI(running) {
+      document.getElementById("btnStart").style.display = running ? "none" : "inline-block";
+      document.getElementById("btnStop").style.display = running ? "inline-block" : "none";
+      document.getElementById("chatStatus").innerHTML = running
+        ? '<span class="chat-running">● Auto chat aktif</span>'
+        : '<span class="chat-stopped">Auto chat belum aktif</span>';
+    }
+    function addLog(msg) {
+      const el = document.getElementById("logs");
+      const entry = document.createElement("div"); entry.className = "log-entry";
+      entry.innerHTML = `<span class="time">[${new Date().toLocaleTimeString("id-ID")}]</span> ${msg}`;
+      el.insertBefore(entry, el.firstChild);
+      while (el.children.length > 50) el.removeChild(el.lastChild);
+    }
+    pollStatus(); setInterval(pollStatus, 2000);
+  </script>
+</body>
+</html>
